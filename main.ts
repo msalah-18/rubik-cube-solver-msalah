@@ -16,14 +16,19 @@ const I = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const O = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
 const LADDER = [
-  [18, 500000],
+  [18, 400000],
   [19, 12000000],
   [21, 25000000],
   [22, 40000000],
 ];
 const RUN_POOL = 80000000;
-const DEEP_BUDGET = 13000000;
-const DEEP_POOL = 13000000;
+const DEEP_BUDGET = 12500000;
+const DEEP_POOL = 12500000;
+// Second deep tier: the same depth-18 search on the inverse cube, whose answers reverse into a
+// solution of the cube itself and which reaches short solutions the forward search misses. Two
+// attempts at most, biggest first, out of its own pool.
+const INV_BUDGET = 27000000;
+const INV_POOL = 54000000;
 
 m2p.initFull();
 
@@ -71,6 +76,32 @@ for (const c of deep) {
   const r = attempt(c.facelets, 18, grant);
   deepSpent += grant;
   if (r && (!c.answer || r.moves.length < c.answer.length)) c.answer = r.moves;
+}
+
+// Inverse tier: an answer on the inverse cube, reversed and inverted, solves the cube itself.
+function invert(facelets) {
+  const c = Cube.fromFacelets(facelets);
+  if (c === null) return null;
+  const cp = new Array(8), co = new Array(8), ep = new Array(12), eo = new Array(12);
+  for (let i = 0; i < 8; i++) { cp[c.cp[i]] = i; co[c.cp[i]] = (3 - c.co[i]) % 3; }
+  for (let i = 0; i < 12; i++) { ep[c.ep[i]] = i; eo[c.ep[i]] = c.eo[i]; }
+  return new Cube({ cp, co, ep, eo }).toFacelets();
+}
+
+const long = cubes.filter((c) => !c.answer || c.answer.length >= 19).sort((a, b) => b.deepKey - a.deepKey);
+let invSpent = 0;
+for (const c of long) {
+  const grant = Math.min(INV_BUDGET, INV_POOL - invSpent);
+  if (grant <= 0) break;
+  const invFacelets = invert(c.facelets);
+  if (invFacelets === null) continue;
+  const r = attempt(invFacelets, 18, grant);
+  invSpent += grant;
+  if (!r) continue;
+  const back = r.moves.slice().reverse().map((m) => (m % 3 === 0 ? m + 2 : m % 3 === 2 ? m - 2 : m));
+  const cube = Cube.fromFacelets(c.facelets);
+  if (cube === null || !cube.apply(back).isSolved()) continue;
+  if (!c.answer || back.length < c.answer.length) c.answer = back;
 }
 
 for (const c of cubes) {
