@@ -581,6 +581,8 @@ var min2phase = (function() {
 		}
 		this.sol = maxDepth + 1;
 		this.probe = 0;
+		this.nodes = 0;
+		this.nodeBudget = (typeof globalThis.__MB === 'number') ? globalThis.__MB : Infinity;
 		this.probeMax = probeMax;
 		this.probeMin = Math.min(probeMin, probeMax);
 		this.verbose = verbose;
@@ -791,6 +793,7 @@ var min2phase = (function() {
 		}
 	}
 	Search.prototype.phase1 = function(node, maxl, lm) {
+	if (++this.nodes > this.nodeBudget) { this.overBudget = true; throw new Error('overbudget'); }
 		if (maxl == this.depth1 - 1 && (this.firstFilter >> lm & 1) != 0) {
 			return 1;
 		}
@@ -873,6 +876,7 @@ var min2phase = (function() {
 		this.moveSol.push(curMove);
 	}
 	Search.prototype.phase2 = function(edge, esym, corn, csym, mid, maxl, depth, lm) {
+	if (++this.nodes > this.nodeBudget) { this.overBudget = true; throw new Error('overbudget'); }
 		if (this.depth1 == 0 && depth == 1 && (this.firstFilter >> ud2std[lm] & 1) != 0) {
 			return -1;
 		}
